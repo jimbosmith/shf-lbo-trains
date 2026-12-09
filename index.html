@@ -113,13 +113,91 @@
     /* Tabs */
     .tabs {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr 1fr 0.85fr;
       gap: 8px;
       background: var(--surface);
       padding: 6px;
       border-radius: 12px;
       border: 1px solid var(--border);
       margin-bottom: 20px;
+    }
+    .map-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .map-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .map-title {
+      font-size: 1rem;
+      font-weight: 700;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dot-sm {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .station-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .station-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+    .station-tile-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .station-tile-sub {
+      color: var(--muted);
+      font-size: 0.76rem;
+    }
+    .ext-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .ext-link {
+      color: var(--sky);
+      text-decoration: none;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 6px 11px;
+      border-radius: 8px;
+    }
+    .ext-link:hover {
+      background: rgba(56, 189, 248, 0.2);
     }
     .tab-btn {
       background: transparent;
@@ -302,13 +380,17 @@
     </div>
 
     <div class="tabs" role="tablist">
-      <button id="tab-shf-lbo" class="tab-btn active" role="tab" aria-selected="true" data-from="SHF" data-to="LBO">
+      <button id="tab-shf-lbo" class="tab-btn active" role="tab" aria-selected="true" data-mode="route" data-from="SHF" data-to="LBO">
         <span>Sheffield → Loughborough</span>
         <span class="crs">SHF → LBO</span>
       </button>
-      <button id="tab-lbo-shf" class="tab-btn" role="tab" aria-selected="false" data-from="LBO" data-to="SHF">
+      <button id="tab-lbo-shf" class="tab-btn" role="tab" aria-selected="false" data-mode="route" data-from="LBO" data-to="SHF">
         <span>Loughborough → Sheffield</span>
         <span class="crs">LBO → SHF</span>
+      </button>
+      <button id="tab-map" class="tab-btn" role="tab" aria-selected="false" data-mode="map">
+        <span>Disruption Map</span>
+        <span class="crs">LIVE LINE</span>
       </button>
     </div>
 
@@ -316,6 +398,32 @@
     <main id="board" class="board">
       <div class="empty-state">Loading live National Rail departures…</div>
     </main>
+    <section id="mapView" class="map-card" style="display:none;">
+      <div class="map-header">
+        <div class="map-title">Midland Main Line — Live Station Disruption Map</div>
+        <div class="legend">
+          <span><i class="dot-sm" style="background:var(--emerald)"></i> Good</span>
+          <span><i class="dot-sm" style="background:var(--amber)"></i> Delays</span>
+          <span><i class="dot-sm" style="background:var(--rose)"></i> Disruption</span>
+        </div>
+      </div>
+      <svg id="corridorSvg" viewBox="0 0 680 155" style="width:100%;height:auto;display:block;background:var(--surface);border:1px solid var(--border);border-radius:10px;">
+        <line id="seg-0" x1="70" y1="62" x2="205" y2="62" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+        <line id="seg-1" x1="205" y1="62" x2="340" y2="62" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+        <line id="seg-2" x1="340" y1="62" x2="475" y2="62" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+        <line id="seg-3" x1="475" y1="62" x2="610" y2="62" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+        <g id="node-SHF" transform="translate(70,62)"><circle r="11" fill="#334155" stroke="#0b1120" stroke-width="3"/><text y="32" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">Sheffield</text><text y="48" text-anchor="middle" fill="#94a3b8" font-size="11">SHF</text><text id="lbl-SHF" y="-20" text-anchor="middle" fill="#94a3b8" font-size="11">…</text></g>
+        <g id="node-CHD" transform="translate(205,62)"><circle r="11" fill="#334155" stroke="#0b1120" stroke-width="3"/><text y="32" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">Chesterfield</text><text y="48" text-anchor="middle" fill="#94a3b8" font-size="11">CHD</text><text id="lbl-CHD" y="-20" text-anchor="middle" fill="#94a3b8" font-size="11">…</text></g>
+        <g id="node-DBY" transform="translate(340,62)"><circle r="11" fill="#334155" stroke="#0b1120" stroke-width="3"/><text y="32" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">Derby</text><text y="48" text-anchor="middle" fill="#94a3b8" font-size="11">DBY</text><text id="lbl-DBY" y="-20" text-anchor="middle" fill="#94a3b8" font-size="11">…</text></g>
+        <g id="node-EMD" transform="translate(475,62)"><circle r="11" fill="#334155" stroke="#0b1120" stroke-width="3"/><text y="32" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">East Mids Pkwy</text><text y="48" text-anchor="middle" fill="#94a3b8" font-size="11">EMD</text><text id="lbl-EMD" y="-20" text-anchor="middle" fill="#94a3b8" font-size="11">…</text></g>
+        <g id="node-LBO" transform="translate(610,62)"><circle r="11" fill="#334155" stroke="#0b1120" stroke-width="3"/><text y="32" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">Loughborough</text><text y="48" text-anchor="middle" fill="#94a3b8" font-size="11">LBO</text><text id="lbl-LBO" y="-20" text-anchor="middle" fill="#94a3b8" font-size="11">…</text></g>
+      </svg>
+      <div id="mapAlerts" class="station-list"></div>
+      <div class="ext-links">
+        <a class="ext-link" href="https://www.nationalrail.co.uk/status-and-disruptions/" target="_blank" rel="noopener noreferrer">National Rail Live Disruptions ↗</a>
+        <a class="ext-link" href="https://www.eastmidlandsrailway.co.uk/live-service-information" target="_blank" rel="noopener noreferrer">EMR Live Service Status ↗</a>
+      </div>
+    </section>
 
     <footer>
       Live Darwin feed via Huxley2 • Last updated: <span id="lastUpdated">—</span>
@@ -324,11 +432,21 @@
 
   <script>
     const REFRESH_SECONDS = 30;
+    let activeMode = "route";
     let activeRoute = { from: "SHF", to: "LBO" };
     let secondsLeft = REFRESH_SECONDS;
     let cache = {};
+    const CORRIDOR_STATIONS = [
+      { crs: "SHF", name: "Sheffield" },
+      { crs: "CHD", name: "Chesterfield" },
+      { crs: "DBY", name: "Derby" },
+      { crs: "EMD", name: "East Midlands Pkwy" },
+      { crs: "LBO", name: "Loughborough" }
+    ];
 
     const boardEl = document.getElementById("board");
+    const mapViewEl = document.getElementById("mapView");
+    const mapAlertsEl = document.getElementById("mapAlerts");
     const alertEl = document.getElementById("alertBanner");
     const clockEl = document.getElementById("clock");
     const countdownEl = document.getElementById("countdownText");
@@ -520,12 +638,70 @@
       }
     }
 
+    async function fetchDisruptionMap() {
+      const results = await Promise.all(CORRIDOR_STATIONS.map(async st => {
+        try {
+          const res = await fetch(`https://huxley2.azurewebsites.net/departures/${st.crs}/8`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const raw = await res.json();
+          const svcs = raw.trainServices || [];
+          const cancelled = svcs.filter(s => s.isCancelled || s.etd === "Cancelled").length;
+          const delayed = svcs.filter(s => !s.isCancelled && s.etd && s.etd !== "On time" && s.etd !== "Cancelled").length;
+          const msgs = (raw.nrccMessages || []).map(m => (typeof m === "object" ? m.value : String(m))).filter(Boolean);
+          let level = "good";
+          if (cancelled > 0 || msgs.length > 0) level = "disruption";
+          else if (delayed > 0) level = "delayed";
+          return { ...st, total: svcs.length, cancelled, delayed, msgs, level };
+        } catch {
+          return { ...st, total: 0, cancelled: 0, delayed: 0, msgs: [], level: "unknown" };
+        }
+      }));
+
+      const colorOf = lvl => lvl === "disruption" ? "#f43f5e" : lvl === "delayed" ? "#f59e0b" : lvl === "good" ? "#10b981" : "#64748b";
+      const labelOf = r => r.level === "disruption"
+        ? (r.cancelled > 0 ? `${r.cancelled} cancelled` : "Alert active")
+        : r.level === "delayed" ? `${r.delayed} delayed`
+        : r.level === "good" ? "Good service" : "Offline";
+
+      results.forEach((r, i) => {
+        const col = colorOf(r.level);
+        const node = document.querySelector(`#node-${r.crs} circle`);
+        const lbl = document.getElementById(`lbl-${r.crs}`);
+        if (node) node.setAttribute("fill", col);
+        if (lbl) {
+          lbl.textContent = labelOf(r);
+          lbl.setAttribute("fill", col);
+        }
+        if (i < results.length - 1) {
+          const next = results[i + 1];
+          const worst = (r.level === "disruption" || next.level === "disruption") ? "disruption"
+            : (r.level === "delayed" || next.level === "delayed") ? "delayed" : "good";
+          const seg = document.getElementById(`seg-${i}`);
+          if (seg) seg.setAttribute("stroke", colorOf(worst));
+        }
+      });
+
+      mapAlertsEl.innerHTML = results.map(r => `
+        <div class="station-tile">
+          <div class="station-tile-top">
+            <span>${r.name} (${r.crs})</span>
+            <span style="color:${colorOf(r.level)};font-size:0.76rem;">${labelOf(r)}</span>
+          </div>
+          <div class="station-tile-sub">
+            ${r.total} checked • ${r.delayed} delayed • ${r.cancelled} cancelled
+            ${r.msgs.length ? `<div style="color:#fde68a;margin-top:4px;">⚠ ${r.msgs[0]}</div>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
     async function refreshAll() {
       secondsLeft = REFRESH_SECONDS;
       progressEl.style.width = "100%";
       await Promise.all([
-        fetchRoute("SHF", "LBO", activeRoute.from === "SHF"),
-        fetchRoute("LBO", "SHF", activeRoute.from === "LBO")
+        fetchRoute("SHF", "LBO", activeMode === "route" && activeRoute.from === "SHF"),
+        fetchRoute("LBO", "SHF", activeMode === "route" && activeRoute.from === "LBO"),
+        fetchDisruptionMap()
       ]);
     }
 
@@ -537,12 +713,22 @@
         });
         btn.classList.add("active");
         btn.setAttribute("aria-selected", "true");
-        activeRoute = { from: btn.dataset.from, to: btn.dataset.to };
-        const key = `${activeRoute.from}-${activeRoute.to}`;
-        if (cache[key]) {
-          renderBoard(cache[key]);
+        activeMode = btn.dataset.mode;
+        if (activeMode === "map") {
+          boardEl.style.display = "none";
+          alertEl.style.display = "none";
+          mapViewEl.style.display = "block";
+          fetchDisruptionMap();
         } else {
-          fetchRoute(activeRoute.from, activeRoute.to, true);
+          mapViewEl.style.display = "none";
+          boardEl.style.display = "flex";
+          activeRoute = { from: btn.dataset.from, to: btn.dataset.to };
+          const key = `${activeRoute.from}-${activeRoute.to}`;
+          if (cache[key]) {
+            renderBoard(cache[key]);
+          } else {
+            fetchRoute(activeRoute.from, activeRoute.to, true);
+          }
         }
       });
     });
