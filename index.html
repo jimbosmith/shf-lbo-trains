@@ -200,33 +200,40 @@
       background: rgba(56, 189, 248, 0.2);
     }
     .tab-btn {
-      background: transparent;
-      color: var(--muted);
-      border: none;
-      border-radius: 8px;
-      padding: 12px 14px;
-      font-size: 0.95rem;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 11px 10px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
       transition: all 0.18s ease;
     }
     .tab-btn span.crs {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.74rem;
-      opacity: 0.75;
+      font-size: 0.72rem;
+      color: #94a3b8;
     }
     .tab-btn.active {
-      background: linear-gradient(135deg, #1d4ed8, #0284c7);
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
       color: #ffffff;
-      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+      border-color: #7dd3fc;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.38);
+    }
+    .tab-btn.active span.crs {
+      color: #e0f2fe;
     }
     .tab-btn:not(.active):hover {
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.04);
+      color: #ffffff;
+      background: #273549;
+      border-color: #475569;
     }
     /* Service alert banner */
     .alert-banner {
