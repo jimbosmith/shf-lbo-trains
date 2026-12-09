@@ -360,9 +360,9 @@
     }
 
     function calcMinsUntil(depStr) {
-      if (!depStr || !depStr.includes(":")) return "";
+      if (!depStr || !depStr.includes(":")) return null;
       const [dh, dm] = depStr.split(":").map(Number);
-      if (Number.isNaN(dh) || Number.isNaN(dm)) return "";
+      if (Number.isNaN(dh) || Number.isNaN(dm)) return null;
       const ukNow = new Date().toLocaleTimeString("en-GB", {
         timeZone: "Europe/London",
         hour: "2-digit",
@@ -372,12 +372,13 @@
       const [nh, nm] = ukNow.split(":").map(Number);
       let diff = (dh * 60 + dm) - (nh * 60 + nm);
       if (diff < -60) diff += 24 * 60;
-      if (diff <= 0) return "Departing now";
-      if (diff === 1) return "1 minute to departure";
-      if (diff < 60) return `${diff} minutes to departure`;
+      const urgent = diff < 20;
+      if (diff <= 0) return { text: "Departing now", urgent: true };
+      if (diff === 1) return { text: "1 minute to departure", urgent };
+      if (diff < 60) return { text: `${diff} minutes to departure`, urgent };
       const h = Math.floor(diff / 60);
       const m = diff % 60;
-      return m > 0 ? `${h}h ${m}m to departure` : `${h}h to departure`;
+      return { text: m > 0 ? `${h}h ${m}m to departure` : `${h}h to departure`, urgent: false };
     }
 
     function calcDuration(depStr, arrStr) {
@@ -409,7 +410,7 @@
         const effDep = (svc.etd && svc.etd.includes(":")) ? svc.etd : svc.std;
         const effArr = (svc.arrivalEtd && svc.arrivalEtd.includes(":")) ? svc.arrivalEtd : svc.arrivalStd;
         const duration = calcDuration(effDep, effArr);
-        const minsUntil = (!svc.isCancelled && svc.etd !== "Cancelled") ? calcMinsUntil(effDep) : "";
+        const minsInfo = (!svc.isCancelled && svc.etd !== "Cancelled") ? calcMinsUntil(effDep) : null;
         const arrLine = svc.arrivalStd
           ? `Arr ${svc.arrivalStd}${svc.arrivalEtd && svc.arrivalEtd !== "On time" && svc.arrivalEtd !== svc.arrivalStd ? ` (Exp ${svc.arrivalEtd})` : ""}${duration ? ` • Travel: ${duration}` : ""}`
           : "";
@@ -419,7 +420,7 @@
           <article class="train-card">
             <div>
               <div class="dep-time">${svc.std}${svc.arrivalStd ? ` <span style="color:var(--muted);font-size:1.1rem;font-weight:500;">→ ${svc.arrivalStd}</span>` : ""}</div>
-              ${minsUntil ? `<div class="arr-sub" style="color:var(--amber);font-weight:700;font-size:0.84rem;margin-top:5px;">${minsUntil}</div>` : ""}
+              ${minsInfo ? `<div class="arr-sub" style="color:${minsInfo.urgent ? "var(--rose)" : "var(--amber)"};font-weight:700;font-size:0.84rem;margin-top:5px;">${minsInfo.text}</div>` : ""}
               ${arrLine ? `<div class="arr-sub">${arrLine}</div>` : ""}
             </div>
             <div class="mid-col">
