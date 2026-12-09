@@ -359,6 +359,38 @@
       return `Exp ${svc.etd}`;
     }
 
+    function calcMinsUntil(depStr) {
+      if (!depStr || !depStr.includes(":")) return "";
+      const [dh, dm] = depStr.split(":").map(Number);
+      if (Number.isNaN(dh) || Number.isNaN(dm)) return "";
+      const ukNow = new Date().toLocaleTimeString("en-GB", {
+        timeZone: "Europe/London",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+      const [nh, nm] = ukNow.split(":").map(Number);
+      let diff = (dh * 60 + dm) - (nh * 60 + nm);
+      if (diff < -60) diff += 24 * 60;
+      if (diff <= 0) return "Departing now";
+      if (diff < 60) return `In ${diff} min`;
+      const h = Math.floor(diff / 60);
+      const m = diff % 60;
+      return m > 0 ? `In ${h}h ${m}m` : `In ${h}h`;
+    }
+
+    function calcDuration(depStr, arrStr) {
+      if (!depStr || !arrStr || !depStr.includes(":") || !arrStr.includes(":")) return "";
+      const [dh, dm] = depStr.split(":").map(Number);
+      const [ah, am] = arrStr.split(":").map(Number);
+      if ([dh, dm, ah, am].some(Number.isNaN)) return "";
+      let mins = (ah * 60 + am) - (dh * 60 + dm);
+      if (mins < 0) mins += 24 * 60;
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return h > 0 ? `${h}h ${m}m` : `${m} min`;
+    }
+
     function renderBoard(data) {
       if (data.messages && data.messages.length > 0) {
         alertEl.innerHTML = data.messages.join("<br>");
@@ -368,21 +400,26 @@
       }
 
       if (!data.services || data.services.length === 0) {
-        boardEl.innerHTML = `<div class="empty-state">No direct departures found from ${data.originName} to ${data.destinationName} in the next 2 hours.</div>`;
+        boardEl.innerHTML = `<div class="empty-state">No direct departures found from ${data.originName} to ${data.destinationName} in the next 4 hours.</div>`;
         return;
       }
 
       boardEl.innerHTML = data.services.map(svc => {
-        const arrText = svc.arrivalStd
-          ? `Arr ${data.destination}: ${svc.arrivalStd}${svc.arrivalEtd && svc.arrivalEtd !== "On time" ? ` (${svc.arrivalEtd})` : ""}`
+        const effDep = (svc.etd && svc.etd.includes(":")) ? svc.etd : svc.std;
+        const effArr = (svc.arrivalEtd && svc.arrivalEtd.includes(":")) ? svc.arrivalEtd : svc.arrivalStd;
+        const duration = calcDuration(effDep, effArr);
+        const minsUntil = (!svc.isCancelled && svc.etd !== "Cancelled") ? calcMinsUntil(effDep) : "";
+        const arrLine = svc.arrivalStd
+          ? `Arr ${svc.arrivalStd}${svc.arrivalEtd && svc.arrivalEtd !== "On time" && svc.arrivalEtd !== svc.arrivalStd ? ` (Exp ${svc.arrivalEtd})` : ""}${duration ? ` • Travel: ${duration}` : ""}`
           : "";
         const coaches = svc.length ? ` • ${svc.length} coaches` : "";
         const reason = svc.cancelReason || svc.delayReason || "";
         return `
           <article class="train-card">
             <div>
-              <div class="dep-time">${svc.std}</div>
-              ${arrText ? `<div class="arr-sub">${arrText}</div>` : ""}
+              <div class="dep-time">${svc.std}${svc.arrivalStd ? ` <span style="color:var(--muted);font-size:1.1rem;font-weight:500;">→ ${svc.arrivalStd}</span>` : ""}</div>
+              ${minsUntil ? `<div class="arr-sub" style="color:var(--amber);font-weight:700;font-size:0.84rem;margin-top:5px;">${minsUntil}</div>` : ""}
+              ${arrLine ? `<div class="arr-sub">${arrLine}</div>` : ""}
             </div>
             <div class="mid-col">
               <div class="route-dest">To ${svc.destination || data.destinationName}</div>
@@ -441,10 +478,28 @@
         boardEl.innerHTML = `<div class="empty-state">Fetching live ${from} → ${to} trains…</div>`;
       }
       try {
-        const res = await fetch(`https://huxley2.azurewebsites.net/departures/${from}/to/${to}/3?expand=true`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const raw = await res.json();
-        const data = parseHuxley(raw, from, to);
+        const res1 = await fetch(`https://huxley2.azurewebsites.net/departures/${from}/to/${to}/3?expand=true&timeWindow=120`, { cache: "no-store" });
+        if (!res1.ok) throw new Error(`HTTP ${res1.status}`);
+        const raw1 = await res1.json();
+        const combinedServices = [...(raw1.trainServices || [])];
+
+        // National Rail Darwin caps each query at 120 minutes; if hourly service gives <3 trains, fetch the next 2-hour window
+        if (combinedServices.length < 3) {
+          const res2 = await fetch(`https://huxley2.azurewebsites.net/departures/${from}/to/${to}/3?expand=true&timeOffset=119&timeWindow=120`, { cache: "no-store" });
+          if (res2.ok) {
+            const raw2 = await res2.json();
+            const seen = new Set(combinedServices.map(s => s.serviceIdGuid || s.std));
+            for (const svc of (raw2.trainServices || [])) {
+              const id = svc.serviceIdGuid || svc.std;
+              if (!seen.has(id)) {
+                seen.add(id);
+                combinedServices.push(svc);
+              }
+            }
+          }
+        }
+
+        const data = parseHuxley({ ...raw1, trainServices: combinedServices.slice(0, 3) }, from, to);
         cache[key] = data;
         if (activeRoute.from === from && activeRoute.to === to) {
           renderBoard(data);
