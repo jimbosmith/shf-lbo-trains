@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Trains — Sheffield ⇄ Loughborough</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #162033;
+      --border: #24324a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --sky: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .title-group h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 12px var(--emerald);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .subtitle {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .clock-box {
+      text-align: right;
+    }
+    .clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.04em;
+    }
+    .refresh-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .refresh-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .refresh-btn:hover {
+      border-color: var(--sky);
+      background: #1e293b;
+    }
+    /* Progress bar for 30s auto-refresh */
+    .progress-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(148, 163, 184, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--sky), var(--emerald));
+      transition: width 1s linear;
+    }
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.18s ease;
+    }
+    .tab-btn span.crs {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      opacity: 0.75;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #1d4ed8, #0284c7);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+    }
+    .tab-btn:not(.active):hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    /* Service alert banner */
+    .alert-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      margin-bottom: 16px;
+      display: none;
+    }
+    /* Train cards */
+    .board {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .train-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 18px;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .train-card:hover {
+      border-color: #38bdf866;
+      transform: translateY(-1px);
+    }
+    .dep-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1;
+    }
+    .arr-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .mid-col {
+      min-width: 0;
+    }
+    .route-dest {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .operator {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .reason {
+      font-size: 0.8rem;
+      color: #fda4af;
+      margin-top: 6px;
+    }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+    }
+    .status-pill {
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .status-ontime {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .status-delayed {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+    .status-cancelled {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+      border: 1px solid rgba(244, 63, 94, 0.4);
+    }
+    .plat-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--sky);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .empty-state {
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 34px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    @media (max-width: 540px) {
+      .train-card {
+        grid-template-columns: 1fr auto;
+      }
+      .mid-col {
+        grid-column: 1 / -1;
+        order: 3;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1><span class="live-dot"></span> Live UK Train Times</h1>
+        <div class="subtitle">Next 3 direct National Rail departures • Auto-updates every 30s</div>
+      </div>
+      <div class="clock-box">
+        <div id="clock" class="clock">--:--:--</div>
+        <div class="refresh-meta">
+          <span id="countdownText">Updating in 30s</span>
+          <button id="refreshBtn" class="refresh-btn">↻ Refresh</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="progress-track">
+      <div id="progressFill" class="progress-fill"></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tab-shf-lbo" class="tab-btn active" role="tab" aria-selected="true" data-from="SHF" data-to="LBO">
+        <span>Sheffield → Loughborough</span>
+        <span class="crs">SHF → LBO</span>
+      </button>
+      <button id="tab-lbo-shf" class="tab-btn" role="tab" aria-selected="false" data-from="LBO" data-to="SHF">
+        <span>Loughborough → Sheffield</span>
+        <span class="crs">LBO → SHF</span>
+      </button>
+    </div>
+
+    <div id="alertBanner" class="alert-banner"></div>
+    <main id="board" class="board">
+      <div class="empty-state">Loading live National Rail departures…</div>
+    </main>
+
+    <footer>
+      Live Darwin feed via Huxley2 • Last updated: <span id="lastUpdated">—</span>
+    </footer>
+  </div>
+
+  <script>
+    const REFRESH_SECONDS = 30;
+    let activeRoute = { from: "SHF", to: "LBO" };
+    let secondsLeft = REFRESH_SECONDS;
+    let cache = {};
+
+    const boardEl = document.getElementById("board");
+    const alertEl = document.getElementById("alertBanner");
+    const clockEl = document.getElementById("clock");
+    const countdownEl = document.getElementById("countdownText");
+    const progressEl = document.getElementById("progressFill");
+    const lastUpdatedEl = document.getElementById("lastUpdated");
+
+    function updateClock() {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleTimeString("en-GB", {
+        timeZone: "Europe/London",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+    }
+
+    function statusClass(svc) {
+      if (svc.isCancelled || svc.etd === "Cancelled") return "status-cancelled";
+      if (svc.etd === "On time") return "status-ontime";
+      return "status-delayed";
+    }
+
+    function statusLabel(svc) {
+      if (svc.isCancelled || svc.etd === "Cancelled") return "Cancelled";
+      if (svc.etd === "On time") return "On time";
+      if (svc.etd === "Delayed") return "Delayed";
+      return `Exp ${svc.etd}`;
+    }
+
+    function renderBoard(data) {
+      if (data.messages && data.messages.length > 0) {
+        alertEl.innerHTML = data.messages.join("<br>");
+        alertEl.style.display = "block";
+      } else {
+        alertEl.style.display = "none";
+      }
+
+      if (!data.services || data.services.length === 0) {
+        boardEl.innerHTML = `<div class="empty-state">No direct departures found from ${data.originName} to ${data.destinationName} in the next 2 hours.</div>`;
+        return;
+      }
+
+      boardEl.innerHTML = data.services.map(svc => {
+        const arrText = svc.arrivalStd
+          ? `Arr ${data.destination}: ${svc.arrivalStd}${svc.arrivalEtd && svc.arrivalEtd !== "On time" ? ` (${svc.arrivalEtd})` : ""}`
+          : "";
+        const coaches = svc.length ? ` • ${svc.length} coaches` : "";
+        const reason = svc.cancelReason || svc.delayReason || "";
+        return `
+          <article class="train-card">
+            <div>
+              <div class="dep-time">${svc.std}</div>
+              ${arrText ? `<div class="arr-sub">${arrText}</div>` : ""}
+            </div>
+            <div class="mid-col">
+              <div class="route-dest">To ${svc.destination || data.destinationName}</div>
+              <div class="operator">${svc.operator}${coaches}</div>
+              ${reason ? `<div class="reason">⚠ ${reason}</div>` : ""}
+            </div>
+            <div class="right-col">
+              <span class="status-pill ${statusClass(svc)}">${statusLabel(svc)}</span>
+              <span class="plat-badge">Plat ${svc.platform}</span>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function parseHuxley(raw, origin, dest) {
+      const services = (raw.trainServices || []).slice(0, 3).map(svc => {
+        let arrStd = null, arrEtd = null;
+        for (const list of (svc.subsequentCallingPoints || [])) {
+          for (const cp of (list.callingPoint || [])) {
+            if ((cp.crs || "").toUpperCase() === dest) {
+              arrStd = cp.st;
+              arrEtd = cp.et;
+            }
+          }
+        }
+        const destList = svc.destination || [];
+        return {
+          std: svc.std || "--:--",
+          etd: svc.etd || "Unknown",
+          platform: svc.platform || "TBC",
+          operator: svc.operator || "National Rail",
+          destination: destList.length ? destList[0].locationName : "",
+          isCancelled: Boolean(svc.isCancelled),
+          cancelReason: svc.cancelReason,
+          delayReason: svc.delayReason,
+          arrivalStd: arrStd,
+          arrivalEtd: arrEtd,
+          length: svc.length || 0
+        };
+      });
+      const messages = (raw.nrccMessages || []).map(m => (typeof m === "object" ? m.value : String(m))).filter(Boolean);
+      return {
+        origin,
+        originName: raw.locationName || origin,
+        destination: dest,
+        destinationName: raw.filterLocationName || dest,
+        services,
+        messages
+      };
+    }
+
+    async function fetchRoute(from, to, showLoading = false) {
+      const key = `${from}-${to}`;
+      if (showLoading && !cache[key]) {
+        boardEl.innerHTML = `<div class="empty-state">Fetching live ${from} → ${to} trains…</div>`;
+      }
+      try {
+        const res = await fetch(`https://huxley2.azurewebsites.net/departures/${from}/to/${to}/3?expand=true`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const raw = await res.json();
+        const data = parseHuxley(raw, from, to);
+        cache[key] = data;
+        if (activeRoute.from === from && activeRoute.to === to) {
+          renderBoard(data);
+        }
+        lastUpdatedEl.textContent = new Date().toLocaleTimeString("en-GB", {
+          timeZone: "Europe/London",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }) + " UK";
+      } catch (err) {
+        if (activeRoute.from === from && activeRoute.to === to) {
+          boardEl.innerHTML = `<div class="empty-state">Could not reach live rail feed (${err.message}). Retrying automatically…</div>`;
+        }
+      }
+    }
+
+    async function refreshAll() {
+      secondsLeft = REFRESH_SECONDS;
+      progressEl.style.width = "100%";
+      await Promise.all([
+        fetchRoute("SHF", "LBO", activeRoute.from === "SHF"),
+        fetchRoute("LBO", "SHF", activeRoute.from === "LBO")
+      ]);
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        activeRoute = { from: btn.dataset.from, to: btn.dataset.to };
+        const key = `${activeRoute.from}-${activeRoute.to}`;
+        if (cache[key]) {
+          renderBoard(cache[key]);
+        } else {
+          fetchRoute(activeRoute.from, activeRoute.to, true);
+        }
+      });
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", refreshAll);
+
+    updateClock();
+    refreshAll();
+    setInterval(() => {
+      updateClock();
+      secondsLeft -= 1;
+      if (secondsLeft <= 0) {
+        refreshAll();
+      } else {
+        countdownEl.textContent = `Updating in ${secondsLeft}s`;
+        progressEl.style.width = `${(secondsLeft / REFRESH_SECONDS) * 100}%`;
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
